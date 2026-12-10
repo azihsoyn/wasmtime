@@ -1,0 +1,88 @@
+# Measures the two Cranelift return-path changes separately against main:
+#   main = upstream main, dup = per-path `return`s, epi = x64 epilogue without
+#   the RSP add, both = dup + epi.
+name: Bench Cranelift returns
+
+on:
+  push:
+    branches: [bench-cranelift-returns]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REV_MAIN: b66d03eaff7fe193a764e0755aa0451dc69a24de
+  REV_DUP: 6e1afcd9bcc62547e667a7c25e439b5c7d14ab68
+  REV_EPI: 5ec2b9887669a7aa40783512c24fb3628f6ea867
+  REV_BOTH: 5ec78c4b774d237bf6bbff27761c4e37a998ae33
+  SIGHTGLASS_REV: f0d2040f4b1c521be5b763241f5c3b1146efff97
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  bench:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust and perf
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends "linux-tools-$(uname -r)" linux-tools-common \
+            || sudo apt-get install -y --no-install-recommends linux-tools-azure linux-tools-common
+          sudo sysctl -w kernel.perf_event_paranoid=1
+          lscpu | grep -E 'Model name|^CPU\(s\)'
+
+      - name: Build the four engines
+        run: |
+          cp -r bench/cranelift-returns "$RUNNER_TEMP/bench"
+          git submodule update --init --depth 1
+          for pair in main:$REV_MAIN dup:$REV_DUP epi:$REV_EPI both:$REV_BOTH; do
+            name=${pair%%:*}; rev=${pair#*:}
+            git checkout -q --detach "$rev"
+            echo "::group::build $name ($rev)"
+            cargo build --release -p wasmtime-cli -p wasmtime-bench-api
+            echo "::endgroup::"
+            mkdir -p "$RUNNER_TEMP/engines/$name"
+            cp target/release/wasmtime target/release/libwasmtime_bench_api.so "$RUNNER_TEMP/engines/$name/"
+          done
+
+      - name: fib(42)
+        run: python3 "$RUNNER_TEMP/bench/fib.py" "$RUNNER_TEMP/engines" 10 | tee "$RUNNER_TEMP/engines/fib.txt"
+
+      - name: Sightglass default suite (execution)
+        run: |
+          git clone -q https://github.com/bytecodealliance/sightglass.git "$RUNNER_TEMP/sightglass"
+          cd "$RUNNER_TEMP/sightglass"
+          git checkout -q "$SIGHTGLASS_REV"
+          cargo build -q --release -p sightglass-cli
+          E="$RUNNER_TEMP/engines"
+          ./target/release/sightglass-cli benchmark \
+            --benchmark-phase execution -m perf-counters -i 10 --show-insignificant \
+            -e "$E/main/libwasmtime_bench_api.so" -e "$E/dup/libwasmtime_bench_api.so" \
+            -e "$E/epi/libwasmtime_bench_api.so" -e "$E/both/libwasmtime_bench_api.so" \
+            --name main --name dup --name epi --name both \
+            -- benchmarks/default.suite | tee "$E/sightglass.txt"
+          {
+            echo "### Sightglass default suite, execution, geomeans"
+            echo '```'
+            grep -A12 ':: Geomean' "$E/sightglass.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: bench-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/engines/*.txt
+            ${{ runner.temp }}/engines/*.json
