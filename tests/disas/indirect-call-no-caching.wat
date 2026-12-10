@@ -30,9 +30,6 @@
 ;;
 ;;                                 block0(v0: i64, v1: i64):
 ;; @003f                               v2 = iconst.i32 1
-;; @0041                               jump block1
-;;
-;;                                 block1:
 ;; @0041                               return v2  ; v2 = 1
 ;; }
 ;;
@@ -46,9 +43,6 @@
 ;;
 ;;                                 block0(v0: i64, v1: i64):
 ;; @0044                               v2 = iconst.i32 2
-;; @0046                               jump block1
-;;
-;;                                 block1:
 ;; @0046                               return v2  ; v2 = 2
 ;; }
 ;;
@@ -62,9 +56,6 @@
 ;;
 ;;                                 block0(v0: i64, v1: i64):
 ;; @0049                               v2 = iconst.i32 3
-;; @004b                               jump block1
-;;
-;;                                 block1:
 ;; @004b                               return v2  ; v2 = 3
 ;; }
 ;;
@@ -117,8 +108,5 @@
 ;; @0050                               v24 = load.i64 notrap aligned readonly region7 v15+8
 ;; @0050                               v25 = load.i64 notrap aligned readonly region8 v15+24
 ;; @0050                               v26 = call_indirect sig0, v24(v25, v0)
-;; @0053                               jump block1
-;;
-;;                                 block1:
 ;; @0053                               return v26
 ;; }

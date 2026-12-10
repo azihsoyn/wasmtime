@@ -33,9 +33,6 @@
 ;; @0025                               v3 = iconst.i32 24
 ;; @0027                               v4 = iconst.i32 1
 ;; @0029                               v5 = select v4, v2, v3  ; v4 = 1, v2 = 42, v3 = 24
-;; @002a                               jump block1
-;;
-;;                                 block1:
 ;; @002a                               return v5
 ;; }
 ;;
@@ -52,9 +49,6 @@
 ;; @002f                               v3 = iconst.i32 0
 ;; @0031                               v4 = iconst.i32 1
 ;; @0033                               v5 = select v4, v2, v3  ; v4 = 1, v2 = 0, v3 = 0
-;; @0036                               jump block1
-;;
-;;                                 block1:
 ;; @0036                               return v5
 ;; }
 ;;
@@ -70,8 +64,5 @@
 ;; @0039                               v3 = iconst.i32 0
 ;; @003d                               v4 = iconst.i32 1
 ;; @003f                               v5 = select v4, v3, v2  ; v4 = 1, v3 = 0
-;; @0042                               jump block1
-;;
-;;                                 block1:
 ;; @0042                               return v5
 ;; }

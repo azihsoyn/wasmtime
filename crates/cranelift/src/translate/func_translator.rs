@@ -9,7 +9,7 @@ use crate::func_environ::FuncEnvironment;
 use crate::translate::TargetEnvironment;
 use crate::translate::code_translator::{bitcast_wasm_returns, translate_operator};
 use crate::translate::translation_utils::get_vmctx_value_label;
-use cranelift_codegen::entity::EntityRef;
+use cranelift_codegen::entity::{EntityRef, SecondaryMap};
 use cranelift_codegen::ir::{self, Block, InstBuilder, ValueLabel};
 use cranelift_codegen::timing;
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Variable};
@@ -118,6 +118,7 @@ impl FuncTranslator {
         parse_function_body(validator, reader, &mut builder, environ)?;
 
         builder.finalize(environ.target_config());
+        duplicate_returns(func);
         crate::alias_region::debug_assert_all_mem_insts_have_alias_regions(func);
         log::trace!("translated Wasm to CLIF:\n{}", func.display());
         Ok(())
@@ -299,6 +300,87 @@ fn declare_locals(
         *next_local += 1;
     }
     Ok(())
+}
+
+/// Replace each `jump` to a block that does nothing but `return` with that
+/// `return`.
+///
+/// Wasm's structured control flow sends every path that reaches the end of a
+/// function through the exit block, often by way of an `if`'s merge block, so
+/// without this each path ends in moves and a jump to one shared epilogue
+/// instead of its own epilogue.
+fn duplicate_returns(func: &mut ir::Function) {
+    // Each copy of the `return` is a whole epilogue; past this many jumps one
+    // shared epilogue is smaller.
+    const MAX_JUMPS: usize = 4;
+
+    let mut branches = SecondaryMap::<Block, usize>::new();
+    let mut jumps = SecondaryMap::<Block, SmallVec<[ir::Inst; 4]>>::new();
+    for block in func.layout.blocks() {
+        let Some(inst) = func.layout.last_inst(block) else {
+            continue;
+        };
+        let is_jump = func.dfg.insts[inst].opcode() == ir::Opcode::Jump;
+        for dest in func.dfg.insts[inst]
+            .branch_destination(&func.dfg.jump_tables, &func.dfg.exception_tables)
+        {
+            let target = dest.block(&func.dfg.value_lists);
+            branches[target] += 1;
+            if is_jump {
+                jumps[target].push(inst);
+            }
+        }
+    }
+
+    // Replacing a jump never adds or removes a branch into any other block, so
+    // the counts above stay valid; a block left with only the new `return` is
+    // a candidate in turn.
+    let is_return_only = |func: &ir::Function, block: Block| {
+        let first = func.layout.first_inst(block);
+        first.is_some()
+            && first == func.layout.last_inst(block)
+            && func.dfg.insts[first.unwrap()].opcode() == ir::Opcode::Return
+    };
+    let mut worklist: SmallVec<[Block; 8]> = func
+        .layout
+        .blocks()
+        .filter(|&block| is_return_only(func, block))
+        .collect();
+    while let Some(block) = worklist.pop() {
+        let n = jumps[block].len();
+        if n == 0 || n != branches[block] || n > MAX_JUMPS {
+            continue;
+        }
+        let ret = func.layout.first_inst(block).unwrap();
+        let params: SmallVec<[ir::Value; 4]> = func.dfg.block_params(block).into();
+        let results: SmallVec<[ir::Value; 4]> = func.dfg.inst_args(ret).into();
+        // A value from outside `block` is only known to be available at the
+        // jump when that jump is the one way into `block`.
+        if n > 1 && results.iter().any(|r| !params.contains(r)) {
+            continue;
+        }
+        for jump in core::mem::take(&mut jumps[block]) {
+            let ir::InstructionData::Jump { destination, .. } = func.dfg.insts[jump] else {
+                unreachable!()
+            };
+            let Some(args) = destination
+                .args(&func.dfg.value_lists)
+                .map(|arg| arg.as_value())
+                .collect::<Option<SmallVec<[ir::Value; 4]>>>()
+            else {
+                continue;
+            };
+            let values: SmallVec<[ir::Value; 4]> = results
+                .iter()
+                .map(|r| params.iter().position(|p| p == r).map_or(*r, |i| args[i]))
+                .collect();
+            func.replace(jump).return_(&values);
+            let jump_block = func.layout.inst_block(jump).unwrap();
+            if func.layout.first_inst(jump_block) == Some(jump) {
+                worklist.push(jump_block);
+            }
+        }
+    }
 }
 
 /// Parse the function body in `reader`.

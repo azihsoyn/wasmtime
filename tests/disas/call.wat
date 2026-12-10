@@ -25,9 +25,6 @@
 ;; @001f                               v2 = iconst.i32 0
 ;; @0021                               v3 = iconst.i32 0
 ;; @0025                               v4 = call fn0(v0, v0)
-;; @0028                               jump block1
-;;
-;;                                 block1:
 ;; @0028                               return
 ;; }
 ;;
@@ -41,8 +38,5 @@
 ;;
 ;;                                 block0(v0: i64, v1: i64):
 ;; @002b                               v2 = iconst.i32 1
-;; @002d                               jump block1
-;;
-;;                                 block1:
 ;; @002d                               return v2  ; v2 = 1
 ;; }

@@ -149,11 +149,5 @@
 ;;
 ;;                                 block0(v0: i64, v1: i64):
 ;; @0095                               v2 = iconst.i32 1
-;; @0097                               jump block2
-;;
-;;                                 block2:
-;; @009c                               jump block1
-;;
-;;                                 block1:
-;; @009c                               return
+;; @0097                               return
 ;; }

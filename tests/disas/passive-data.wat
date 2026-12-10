@@ -63,9 +63,6 @@
 ;; @003d                               v35 = iconst.i64 0
 ;; @003d                               v36 = select_spectre_guard v26, v35, v34  ; v35 = 0
 ;; @003d                               call fn0(v0, v18, v31, v36)
-;; @0041                               jump block1
-;;
-;;                                 block1:
 ;; @0041                               return
 ;; }
 ;;
@@ -81,8 +78,5 @@
 ;;                                 block0(v0: i64, v1: i64):
 ;; @0044                               v2 = iconst.i32 0
 ;; @0044                               store notrap aligned region2 v2, v0+152  ; v2 = 0
-;; @0047                               jump block1
-;;
-;;                                 block1:
 ;; @0047                               return
 ;; }

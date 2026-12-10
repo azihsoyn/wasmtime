@@ -38,9 +38,6 @@
 ;; @0023                               v15 = call fn0(v0, v14)
 ;; @0023                               v16 = insertlane v13, v15, 3
 ;; @0025                               v17 = bitcast.i8x16 little v16
-;; @0025                               jump block1
-;;
-;;                                 block1:
 ;; @0025                               return v17
 ;; }
 ;;
@@ -71,9 +68,6 @@
 ;; @002a                               v15 = call fn0(v0, v14)
 ;; @002a                               v16 = insertlane v13, v15, 3
 ;; @002c                               v17 = bitcast.i8x16 little v16
-;; @002c                               jump block1
-;;
-;;                                 block1:
 ;; @002c                               return v17
 ;; }
 ;;
@@ -104,9 +98,6 @@
 ;; @0031                               v15 = call fn0(v0, v14)
 ;; @0031                               v16 = insertlane v13, v15, 3
 ;; @0033                               v17 = bitcast.i8x16 little v16
-;; @0033                               jump block1
-;;
-;;                                 block1:
 ;; @0033                               return v17
 ;; }
 ;;
@@ -137,9 +128,6 @@
 ;; @0038                               v15 = call fn0(v0, v14)
 ;; @0038                               v16 = insertlane v13, v15, 3
 ;; @003a                               v17 = bitcast.i8x16 little v16
-;; @003a                               jump block1
-;;
-;;                                 block1:
 ;; @003a                               return v17
 ;; }
 ;;
@@ -164,9 +152,6 @@
 ;; @003f                               v9 = call fn0(v0, v8)
 ;; @003f                               v10 = insertlane v7, v9, 1
 ;; @0041                               v11 = bitcast.i8x16 little v10
-;; @0041                               jump block1
-;;
-;;                                 block1:
 ;; @0041                               return v11
 ;; }
 ;;
@@ -191,9 +176,6 @@
 ;; @0046                               v9 = call fn0(v0, v8)
 ;; @0046                               v10 = insertlane v7, v9, 1
 ;; @0048                               v11 = bitcast.i8x16 little v10
-;; @0048                               jump block1
-;;
-;;                                 block1:
 ;; @0048                               return v11
 ;; }
 ;;
@@ -218,9 +200,6 @@
 ;; @004d                               v9 = call fn0(v0, v8)
 ;; @004d                               v10 = insertlane v7, v9, 1
 ;; @004f                               v11 = bitcast.i8x16 little v10
-;; @004f                               jump block1
-;;
-;;                                 block1:
 ;; @004f                               return v11
 ;; }
 ;;
@@ -245,9 +224,6 @@
 ;; @0054                               v9 = call fn0(v0, v8)
 ;; @0054                               v10 = insertlane v7, v9, 1
 ;; @0057                               v11 = bitcast.i8x16 little v10
-;; @0057                               jump block1
-;;
-;;                                 block1:
 ;; @0057                               return v11
 ;; }
 ;;
@@ -270,8 +246,5 @@
 ;; @005c                               v9 = insertlane v8, v6, 0  ; v8 = const0
 ;; @005c                               v10 = insertlane v9, v7, 1
 ;; @005f                               v11 = bitcast.i8x16 little v10
-;; @005f                               jump block1
-;;
-;;                                 block1:
 ;; @005f                               return v11
 ;; }

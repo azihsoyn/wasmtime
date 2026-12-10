@@ -193,10 +193,10 @@
 ;;  25f: movq    %rdi, 0x38(%rsp)
 ;;  264: movq    %rsi, 0x40(%rsp)
 ;;  269: movq    %r8, 0x48(%rsp)
-;;  26e: movq    0xb8(%rbx), %r11
+;;  26e: movq    0xb8(%rbx), %r10
 ;;  275: movq    %rbx, %rsi
 ;;  278: movq    %r15, %rdi
-;;  27b: callq   *%r11
+;;  27b: callq   *%r10
 ;;  27e: movq    0x28(%rsp), %rax
 ;;  283: movq    0x30(%rsp), %rcx
 ;;  288: movq    0x20(%rsp), %rdx

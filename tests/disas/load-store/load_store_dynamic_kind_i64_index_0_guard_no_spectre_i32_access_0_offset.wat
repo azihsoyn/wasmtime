@@ -38,9 +38,6 @@
 ;; @0040                               v8 = load.i64 notrap aligned can_move region2 v0+56
 ;; @0040                               v9 = iadd v8, v2
 ;; @0040                               store little region4 v3, v9
-;; @0043                               jump block1
-;;
-;;                                 block1:
 ;; @0043                               return
 ;; }
 ;;
@@ -64,8 +61,5 @@
 ;; @0048                               v7 = load.i64 notrap aligned can_move region2 v0+56
 ;; @0048                               v8 = iadd v7, v2
 ;; @0048                               v9 = load.i32 little region4 v8
-;; @004b                               jump block1
-;;
-;;                                 block1:
 ;; @004b                               return v9
 ;; }

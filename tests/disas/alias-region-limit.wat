@@ -844,8 +844,5 @@
 ;; @08ab                               v512 = iadd v510, v511
 ;; @08ac                               v513 = load.i32 notrap aligned region94 v0+4144
 ;; @08af                               v514 = iadd v512, v513
-;; @08b0                               jump block1
-;;
-;;                                 block1:
 ;; @08b0                               return v514
 ;; }

@@ -32,9 +32,6 @@
 ;;     stack_limit = gv2
 ;;
 ;;                                 block0(v0: i64, v1: i64, v2: i32, v3: i32, v4: i32, v5: i32, v6: i32, v7: i32):
-;; @007b                               jump block1
-;;
-;;                                 block1:
 ;; @007b                               return v5
 ;; }
 ;;
@@ -47,9 +44,6 @@
 ;;     stack_limit = gv2
 ;;
 ;;                                 block0(v0: i64, v1: i64, v2: i32, v3: i32, v4: i32, v5: i32, v6: i32, v7: i32):
-;; @0080                               jump block1
-;;
-;;                                 block1:
 ;; @0080                               return v6
 ;; }
 ;;
@@ -62,9 +56,6 @@
 ;;     stack_limit = gv2
 ;;
 ;;                                 block0(v0: i64, v1: i64, v2: i32, v3: i32, v4: i32, v5: i32, v6: i32, v7: i32):
-;; @0085                               jump block1
-;;
-;;                                 block1:
 ;; @0085                               return v7
 ;; }
 ;;
@@ -178,7 +169,7 @@
 ;; @0090                               brif v103, block9(v105), block8
 ;;
 ;;                                 block5:
-;; @0094                               jump block1
+;; @0094                               return v2
 ;;
 ;;                                 block6 cold:
 ;; @0090                               v73 = iconst.i32 1
@@ -211,9 +202,6 @@
 ;; @0090                               store notrap aligned region5 v111, v89
 ;; @0090                               v112 = icmp.i64 eq v91, v38
 ;; @0090                               brif v112, block5, block4(v89, v91, v93)
-;;
-;;                                 block1:
-;; @0094                               return v2
 ;; }
 ;;
 ;; function u0:4(i64 vmctx, i64, i32, i32, i32, i32) -> i32 tail {
@@ -332,7 +320,7 @@
 ;; @009f                               brif v109, block9(v111), block8
 ;;
 ;;                                 block5:
-;; @00a3                               jump block1
+;; @00a3                               return v2
 ;;
 ;;                                 block6 cold:
 ;; @009f                               v76 = iconst.i32 0
@@ -365,7 +353,4 @@
 ;; @009f                               store notrap aligned region5 v117, v92
 ;; @009f                               v118 = icmp.i64 eq v94, v38
 ;; @009f                               brif v118, block5, block4(v92, v94, v96)
-;;
-;;                                 block1:
-;; @00a3                               return v2
 ;; }

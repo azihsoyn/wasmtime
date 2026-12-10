@@ -135,9 +135,6 @@
 ;;                                     v22 = load.i64 notrap aligned readonly can_move region2 v3+72
 ;;                                     v24 = load.i64 notrap aligned readonly can_move region0 v22+8
 ;;                                     v25 = load.i32 notrap aligned region9 v24+120
-;;                                     jump block16
-;;
-;;                                 block16:
 ;;                                     jump block11
 ;;
 ;;                                 block11:
@@ -150,21 +147,9 @@
 ;;                                     jump block14
 ;;
 ;;                                 block14:
-;;                                     jump block7
-;;
-;;                                 block7:
-;;                                     jump block4
-;;
-;;                                 block4:
-;;                                     jump block3
-;;
-;;                                 block3:
 ;;                                     jump block17
 ;;
 ;;                                 block17:
-;; @0125                               jump block1
-;;
-;;                                 block1:
 ;; @0120                               v2 = iconst.i32 1234
 ;;                                     v38 = iadd.i32 v25, v2  ; v2 = 1234
 ;; @0125                               return v38

@@ -201,17 +201,8 @@
 ;; @0106                               jump block19
 ;;
 ;;                                 block19:
-;; @010a                               jump block5
-;;
-;;                                 block5:
-;; @010b                               jump block2
+;; @010a                               return v57
 ;;
 ;;                                 block3:
 ;; @010e                               trap user52
-;;
-;;                                 block2:
-;; @0112                               jump block1
-;;
-;;                                 block1:
-;; @0112                               return v57
 ;; }

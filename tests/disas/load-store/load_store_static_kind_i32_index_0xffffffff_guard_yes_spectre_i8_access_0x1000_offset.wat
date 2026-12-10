@@ -36,9 +36,6 @@
 ;; @0040                               v7 = iconst.i64 4096
 ;; @0040                               v8 = iadd v6, v7  ; v7 = 4096
 ;; @0040                               istore8 little region4 v3, v8
-;; @0044                               jump block1
-;;
-;;                                 block1:
 ;; @0044                               return
 ;; }
 ;;
@@ -60,8 +57,5 @@
 ;; @0049                               v6 = iconst.i64 4096
 ;; @0049                               v7 = iadd v5, v6  ; v6 = 4096
 ;; @0049                               v8 = uload8.i32 little region4 v7
-;; @004d                               jump block1
-;;
-;;                                 block1:
 ;; @004d                               return v8
 ;; }

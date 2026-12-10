@@ -31,11 +31,5 @@
 ;;                                 block4:
 ;; @003c                               v5 = iconst.i64 0
 ;; @003e                               v6 = iconst.i64 0
-;; @0040                               jump block3
-;;
-;;                                 block3:
-;; @0041                               jump block1
-;;
-;;                                 block1:
-;; @0041                               return v5, v6  ; v5 = 0, v6 = 0
+;; @0040                               return v5, v6  ; v5 = 0, v6 = 0
 ;; }

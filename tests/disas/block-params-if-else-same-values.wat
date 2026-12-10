@@ -47,8 +47,5 @@
 ;; @0042                               jump block3
 ;;
 ;;                                 block3:
-;; @0043                               jump block1
-;;
-;;                                 block1:
 ;; @0043                               return v3, v4
 ;; }

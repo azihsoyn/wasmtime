@@ -24,17 +24,8 @@
 ;;
 ;;                                 block3:
 ;; @0030                               v4 = iconst.i32 3
-;; @0032                               jump block2(v4)  ; v4 = 3
+;; @0032                               return v4  ; v4 = 3
 ;;
 ;;                                 block5:
-;; @0037                               jump block4
-;;
-;;                                 block4:
-;; @0038                               jump block2(v3)
-;;
-;;                                 block2(v5: i32):
-;; @0039                               jump block1
-;;
-;;                                 block1:
-;; @0039                               return v5
+;; @0037                               return v3
 ;; }
