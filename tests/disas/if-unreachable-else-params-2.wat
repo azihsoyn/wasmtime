@@ -39,14 +39,8 @@
 ;; @0058                               v6 = load.i64 notrap aligned readonly can_move region2 v0+56
 ;; @0058                               v7 = iadd v6, v5
 ;; @0058                               v8 = sload16.i64 little region4 v7
-;; @005c                               jump block3
+;; @005c                               return v4  ; v4 = 0x1.0000000000000p0
 ;;
 ;;                                 block4:
 ;; @005d                               trap user12
-;;
-;;                                 block3:
-;; @005f                               jump block1
-;;
-;;                                 block1:
-;; @005f                               return v4  ; v4 = 0x1.0000000000000p0
 ;; }

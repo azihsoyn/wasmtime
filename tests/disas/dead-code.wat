@@ -39,13 +39,7 @@
 ;; @002b                               jump block2
 ;;
 ;;                                 block4:
-;; @002e                               jump block3
-;;
-;;                                 block3:
-;; @002f                               jump block1
-;;
-;;                                 block1:
-;; @002f                               return
+;; @002e                               return
 ;; }
 ;;
 ;; function u0:1(i64 vmctx, i64, i32) tail {
@@ -72,9 +66,6 @@
 ;;     stack_limit = gv2
 ;;
 ;;                                 block0(v0: i64, v1: i64):
-;; @003f                               jump block1
-;;
-;;                                 block1:
 ;; @003f                               return
 ;; }
 ;;

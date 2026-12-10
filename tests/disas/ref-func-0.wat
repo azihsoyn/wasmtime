@@ -31,8 +31,5 @@
 ;; @0091                               v7 = load.i32 notrap aligned region2 v6
 ;; @0093                               v8 = load.i64 notrap aligned region2 v0+112
 ;; @0095                               v9 = load.i64 notrap aligned region2 v0+128
-;; @0097                               jump block1
-;;
-;;                                 block1:
 ;; @0097                               return v4, v7, v8, v9
 ;; }

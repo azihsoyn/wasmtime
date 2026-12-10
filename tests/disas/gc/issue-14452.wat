@@ -104,7 +104,7 @@
 ;; @004a                               jump block6
 ;;
 ;;                                 block8(v35: i64):
-;; @004a                               jump block5
+;; @004a                               return v86
 ;;
 ;;                                 block6:
 ;; @0054                               jump block11
@@ -127,10 +127,4 @@
 ;;                                 block7:
 ;; @0040                               v2 = iconst.i32 0
 ;; @0066                               return v2  ; v2 = 0
-;;
-;;                                 block5:
-;; @006a                               jump block1
-;;
-;;                                 block1:
-;; @006a                               return v86
 ;; }

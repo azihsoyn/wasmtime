@@ -40,9 +40,6 @@
 ;; @0040                               v10 = iconst.i64 4096
 ;; @0040                               v11 = iadd v9, v10  ; v10 = 4096
 ;; @0040                               istore8 little region4 v3, v11
-;; @0044                               jump block1
-;;
-;;                                 block1:
 ;; @0044                               return
 ;; }
 ;;
@@ -68,8 +65,5 @@
 ;; @0049                               v9 = iconst.i64 4096
 ;; @0049                               v10 = iadd v8, v9  ; v9 = 4096
 ;; @0049                               v11 = uload8.i32 little region4 v10
-;; @004d                               jump block1
-;;
-;;                                 block1:
 ;; @004d                               return v11
 ;; }

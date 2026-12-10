@@ -298,9 +298,6 @@
 ;; @003e                               store notrap aligned region15 v159, v156+4  ; v159 = 0
 ;; @003e                               v160 = iconst.i64 0
 ;; @003e                               store notrap aligned region11 v160, v156+8  ; v160 = 0
-;; @0041                               jump block1
-;;
-;;                                 block1:
 ;; @0041                               return
 ;; }
 ;;
@@ -313,9 +310,6 @@
 ;;     stack_limit = gv2
 ;;
 ;;                                 block0(v0: i64, v1: i64, v2: i128):
-;; @0044                               jump block1
-;;
-;;                                 block1:
 ;; @0044                               return
 ;; }
 ;;
@@ -577,8 +571,5 @@
 ;; @004b                               store notrap aligned region19 v135, v132+4  ; v135 = 0
 ;; @004b                               v136 = iconst.i64 0
 ;; @004b                               store notrap aligned region20 v136, v132+8  ; v136 = 0
-;; @0050                               jump block1
-;;
-;;                                 block1:
 ;; @0050                               return
 ;; }

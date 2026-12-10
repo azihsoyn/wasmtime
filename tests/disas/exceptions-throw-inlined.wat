@@ -63,7 +63,7 @@
 ;;                                     v88 = iconst.i64 24
 ;; @0042                               v10 = iadd v8, v88  ; v88 = 24
 ;; @0042                               v11 = load.i32 user2 little region4 v10
-;; @0042                               jump block2(v11)
+;; @0042                               return v11
 ;;
 ;;                                 block3:
 ;; @004a                               jump block7
@@ -135,22 +135,10 @@
 ;;                                     trap user12
 ;;
 ;;                                 block10:
-;;                                     jump block8
-;;
-;;                                 block8:
 ;;                                     jump block6
 ;;
 ;;                                 block6:
-;; @004c                               jump block4
-;;
-;;                                 block4:
 ;;                                     v58 = iconst.i32 1
 ;;                                     v59 = iadd.i32 v2, v58  ; v58 = 1
-;; @004d                               jump block2(v59)
-;;
-;;                                 block2(v13: i32):
-;; @004e                               jump block1
-;;
-;;                                 block1:
-;; @004e                               return v13
+;; @004c                               return v59
 ;; }

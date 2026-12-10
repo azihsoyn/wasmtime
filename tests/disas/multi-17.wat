@@ -64,8 +64,5 @@
 ;; @0042                               jump block6
 ;;
 ;;                                 block6:
-;; @0043                               jump block1
-;;
-;;                                 block1:
 ;; @0043                               return v5  ; v5 = 0
 ;; }

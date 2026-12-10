@@ -42,9 +42,6 @@
 ;; @004e                               v2 = iconst.i32 42
 ;; @0050                               v3 = splat.i32x4 v2  ; v2 = 42
 ;; @0052                               v4 = extractlane v3, 0
-;; @0055                               jump block1
-;;
-;;                                 block1:
 ;; @0055                               return v4
 ;; }
 ;;
@@ -63,9 +60,6 @@
 ;; @006d                               v4 = bitcast.i32x4 little v2  ; v2 = const0
 ;; @006d                               v5 = insertlane v4, v3, 1  ; v3 = 99
 ;; @0070                               v6 = extractlane v5, 1
-;; @0073                               jump block1
-;;
-;;                                 block1:
 ;; @0073                               return v6
 ;; }
 ;;
@@ -82,9 +76,6 @@
 ;; @0076                               v2 = vconst.i8x16 const0
 ;; @0088                               v3 = bitcast.i32x4 little v2  ; v2 = const0
 ;; @0088                               v4 = extractlane v3, 3
-;; @008b                               jump block1
-;;
-;;                                 block1:
 ;; @008b                               return v4
 ;; }
 ;;
@@ -102,8 +93,5 @@
 ;; @0090                               v3 = vconst.i8x16 const0
 ;; @0094                               v4 = splat.i32x4 v2  ; v2 = 0
 ;; @0096                               v5 = bitcast.i8x16 little v4
-;; @0098                               jump block1
-;;
-;;                                 block1:
 ;; @0098                               return
 ;; }

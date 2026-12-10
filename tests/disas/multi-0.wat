@@ -13,8 +13,5 @@
 ;;     stack_limit = gv2
 ;;
 ;;                                 block0(v0: i64, v1: i64, v2: i64):
-;; @002b                               jump block1
-;;
-;;                                 block1:
 ;; @002b                               return v2, v2
 ;; }

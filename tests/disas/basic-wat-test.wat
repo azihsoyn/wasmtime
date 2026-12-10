@@ -30,8 +30,5 @@
 ;; @0026                               v10 = iadd v9, v8
 ;; @0026                               v11 = load.i32 little region4 v10
 ;; @0029                               v12 = iadd v7, v11
-;; @002a                               jump block1
-;;
-;;                                 block1:
 ;; @002a                               return v12
 ;; }

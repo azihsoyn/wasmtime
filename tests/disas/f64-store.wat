@@ -25,8 +25,5 @@
 ;; @0031                               v5 = load.i64 notrap aligned readonly can_move region2 v0+56
 ;; @0031                               v6 = iadd v5, v4
 ;; @0031                               store little region4 v3, v6
-;; @0034                               jump block1
-;;
-;;                                 block1:
 ;; @0034                               return
 ;; }

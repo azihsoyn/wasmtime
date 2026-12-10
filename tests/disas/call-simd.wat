@@ -30,9 +30,6 @@
 ;; @0021                               v2 = vconst.i8x16 const0
 ;; @0033                               v3 = vconst.i8x16 const0
 ;; @0045                               v4 = call fn0(v0, v0, v2, v3)  ; v2 = const0, v3 = const0
-;; @0048                               jump block1
-;;
-;;                                 block1:
 ;; @0048                               return
 ;; }
 ;;
@@ -49,8 +46,5 @@
 ;; @004f                               v5 = bitcast.i32x4 little v3
 ;; @004f                               v6 = iadd v4, v5
 ;; @0052                               v7 = bitcast.i8x16 little v6
-;; @0052                               jump block1
-;;
-;;                                 block1:
 ;; @0052                               return v7
 ;; }

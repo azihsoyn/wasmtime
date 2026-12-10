@@ -29,9 +29,6 @@
 ;;                                 block0(v0: i64, v1: i64, v2: i32):
 ;; @0021                               v3 = iconst.i32 1
 ;; @0023                               v4 = iadd v2, v3  ; v3 = 1
-;; @0024                               jump block1
-;;
-;;                                 block1:
 ;; @0024                               return v4
 ;; }
 ;;

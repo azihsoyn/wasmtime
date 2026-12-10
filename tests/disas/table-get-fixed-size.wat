@@ -37,9 +37,6 @@
 ;; @0054                               v10 = iconst.i64 0
 ;; @0054                               v11 = select_spectre_guard v4, v10, v9  ; v10 = 0
 ;; @0054                               v12 = load.i32 user6 aligned region3 v11
-;; @0056                               jump block1
-;;
-;;                                 block1:
 ;; @0056                               return v12
 ;; }
 ;;
@@ -64,8 +61,5 @@
 ;; @005b                               v10 = iconst.i64 0
 ;; @005b                               v11 = select_spectre_guard v4, v10, v9  ; v10 = 0
 ;; @005b                               v12 = load.i32 user6 aligned region3 v11
-;; @005d                               jump block1
-;;
-;;                                 block1:
 ;; @005d                               return v12
 ;; }

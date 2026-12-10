@@ -35,11 +35,5 @@
 ;;                                 block4:
 ;; @002e                               v6 = iconst.i32 6
 ;; @0032                               v7 = imul v6, v5  ; v6 = 6
-;; @0034                               jump block3
-;;
-;;                                 block3:
-;; @0035                               jump block1
-;;
-;;                                 block1:
-;; @0035                               return
+;; @0034                               return
 ;; }

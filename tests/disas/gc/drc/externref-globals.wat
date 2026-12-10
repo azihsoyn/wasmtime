@@ -174,8 +174,5 @@
 ;; @003b                               jump block7
 ;;
 ;;                                 block7:
-;; @003d                               jump block1
-;;
-;;                                 block1:
 ;; @003d                               return
 ;; }

@@ -42,9 +42,6 @@
 ;; @0040                               v13 = iconst.i64 0
 ;; @0040                               v14 = select_spectre_guard v8, v13, v12  ; v13 = 0
 ;; @0040                               istore8 little region4 v3, v14
-;; @0047                               jump block1
-;;
-;;                                 block1:
 ;; @0047                               return
 ;; }
 ;;
@@ -72,8 +69,5 @@
 ;; @004c                               v12 = iconst.i64 0
 ;; @004c                               v13 = select_spectre_guard v7, v12, v11  ; v12 = 0
 ;; @004c                               v14 = uload8.i32 little region4 v13
-;; @0053                               jump block1
-;;
-;;                                 block1:
 ;; @0053                               return v14
 ;; }

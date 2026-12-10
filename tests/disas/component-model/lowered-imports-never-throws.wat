@@ -33,14 +33,5 @@
 ;; @004f                               v4 = load.i64 notrap aligned readonly can_move region2 v0+72
 ;; @004f                               v5 = load.i64 notrap aligned readonly can_move region3 v0+56
 ;; @004f                               call_indirect sig0, v5(v4, v0)
-;; @0051                               jump block4
-;;
-;;                                 block4:
-;; @0052                               jump block2
-;;
-;;                                 block2:
-;; @0053                               jump block1
-;;
-;;                                 block1:
-;; @0053                               return
+;; @0051                               return
 ;; }

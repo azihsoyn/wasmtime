@@ -65,21 +65,12 @@
 ;; @00d4                               v2 = load.i64 notrap aligned readonly can_move region2 v0+72
 ;;                                     v6 = load.i64 notrap aligned readonly can_move region2 v2+72
 ;;                                     call fn2(v6, v6)
-;;                                     jump block5
-;;
-;;                                 block5:
 ;;                                     jump block6
 ;;
 ;;                                 block6:
-;;                                     jump block3
-;;
-;;                                 block3:
 ;;                                     jump block7
 ;;
 ;;                                 block7:
-;; @00d6                               jump block1
-;;
-;;                                 block1:
 ;;                                     v7 = iconst.i32 1
 ;; @00d6                               return v7  ; v7 = 1
 ;; }

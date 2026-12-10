@@ -28,16 +28,10 @@
 ;;                                 block2:
 ;; @0039                               v5 = iadd.i64 v4, v3
 ;; @003a                               v6 = iconst.i64 1
-;; @003c                               jump block3(v5, v6)  ; v6 = 1
+;; @003c                               return v5, v6  ; v6 = 1
 ;;
 ;;                                 block4:
 ;; @003d                               v7 = isub.i64 v4, v3
 ;; @003e                               v8 = iconst.i64 2
-;; @0040                               jump block3(v7, v8)  ; v8 = 2
-;;
-;;                                 block3(v9: i64, v10: i64):
-;; @0041                               jump block1
-;;
-;;                                 block1:
-;; @0041                               return v9, v10
+;; @0040                               return v7, v8  ; v8 = 2
 ;; }

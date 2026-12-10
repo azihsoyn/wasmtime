@@ -32,7 +32,7 @@
 ;;       movq    %rdi, %rbx
 ;;       movq    %rcx, %r13
 ;;       movq    %rdx, %r14
-;;       callq   0x3dc
+;;       callq   0x3f5
 ;;       movq    %rax, %r12
 ;;       movq    0x20(%rbx), %rdx
 ;;       movl    (%rdx), %esi
@@ -60,7 +60,7 @@
 ;;       movl    $0x30, %ecx
 ;;       movl    $0x10, %r8d
 ;;       movq    %rbx, %rdi
-;;       callq   0x377
+;;       callq   0x390
 ;;       movq    8(%rbx), %rcx
 ;;       movl    %eax, %edx
 ;;       addq    0x18(%rcx), %rdx
@@ -73,7 +73,7 @@
 ;;       movl    %eax, 0x10(%rdx)
 ;;       movl    $0, 0x14(%rdx)
 ;;       movq    %rbx, %rdi
-;;       callq   0x409
+;;       callq   0x422
 ;;       ud2
 ;;       ud2
 ;;
@@ -84,7 +84,7 @@
 ;;       movq    0x10(%r10), %r10
 ;;       addq    $0x50, %r10
 ;;       cmpq    %rsp, %r10
-;;       ja      0x171
+;;       ja      0x18a
 ;;   f9: subq    $0x40, %rsp
 ;;       movq    %rbx, 0x10(%rsp)
 ;;       movq    %r12, 0x18(%rsp)
@@ -96,18 +96,9 @@
 ;;       movq    (%rsp), %rdi
 ;;       callq   0
 ;;       ├─╼ exception frame offset: SP = FP - 0x40
-;;       ╰─╼ exception handler: tag=0, context at [SP+0x0], handler=0x136
+;;       ╰─╼ exception handler: tag=0, context at [SP+0x0], handler=0x14f
 ;;       movl    $0x2a, %eax
 ;;       movl    $0x64, %ecx
-;;       jmp     0x153
-;;  136: movq    %rax, %rdx
-;;       movq    (%rsp), %rsi
-;;       movq    8(%rsi), %rax
-;;       movq    0x18(%rax), %rcx
-;;       movq    %rdx, %rax
-;;       movl    %eax, %edx
-;;       movl    0x18(%rcx, %rdx), %eax
-;;       movq    0x20(%rcx, %rdx), %rcx
 ;;       movq    0x10(%rsp), %rbx
 ;;       movq    0x18(%rsp), %r12
 ;;       movq    0x20(%rsp), %r13
@@ -116,4 +107,20 @@
 ;;       movq    %rbp, %rsp
 ;;       popq    %rbp
 ;;       retq
-;;  171: ud2
+;;  14f: movq    %rax, %rcx
+;;  152: movq    (%rsp), %rsi
+;;  156: movq    8(%rsi), %rax
+;;  15a: movq    0x18(%rax), %rdx
+;;  15e: movq    %rcx, %rax
+;;  161: movl    %eax, %ecx
+;;  163: movl    0x18(%rdx, %rcx), %eax
+;;  167: movq    0x20(%rdx, %rcx), %rcx
+;;  16c: movq    0x10(%rsp), %rbx
+;;  171: movq    0x18(%rsp), %r12
+;;  176: movq    0x20(%rsp), %r13
+;;  17b: movq    0x28(%rsp), %r14
+;;  180: movq    0x30(%rsp), %r15
+;;  185: movq    %rbp, %rsp
+;;  188: popq    %rbp
+;;  189: retq
+;;  18a: ud2
