@@ -47,12 +47,22 @@ for r in range(rounds):
         cols.append(f"{v}={vals[names[0]]:.4g}")
     print(f"round {r+1:2d} load1={load:.2f} {names[0]}: " + " ".join(cols), flush=True)
 
+def valgrind(args):
+    p = subprocess.run(["valgrind", *args], capture_output=True, text=True)
+    if p.returncode != 0:
+        sys.exit(f"valgrind {args} failed:\n{p.stderr[-4000:]}")
+    return p.stderr
+
 ir = {}
 if callgrind:
     for v in VARIANTS:
-        err = subprocess.run(["valgrind", "--tool=callgrind", "--smc-check=all-non-file",
-                              f"--callgrind-out-file={engines}/{v}/callgrind.out", *run_cmd(v)],
-                             capture_output=True, text=True, check=True).stderr
+        # Compile under valgrind too: it hides CPU features (e.g. AVX-512) it
+        # can't run, so code compiled for the real host may not load under it.
+        vg = f"{engines}/{v}/fib.vg.cwasm"
+        valgrind(["--tool=none", f"{engines}/{v}/wasmtime", "compile", *FLAGS, f"{HERE}/fib.wat", "-o", vg])
+        err = valgrind(["--tool=callgrind", "--smc-check=all-non-file",
+                        f"--callgrind-out-file={engines}/{v}/callgrind.out",
+                        f"{engines}/{v}/wasmtime", "run", "--allow-precompiled", *FLAGS, vg])
         ir[v] = int(re.search(r"Collected : (\d+)", err).group(1))
         print(f"callgrind {v}: {ir[v]} instructions", flush=True)
 
