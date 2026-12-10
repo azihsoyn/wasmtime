@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 env:
   REV_MAIN: b66d03eaff7fe193a764e0755aa0451dc69a24de
   REV_DUP: 6e1afcd9bcc62547e667a7c25e439b5c7d14ab68
@@ -24,7 +28,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        include:
+          # The x86_64 runners' VMs expose no hardware counters, so time it
+          # and count instructions with callgrind instead.
+          - os: ubuntu-24.04
+            perf_events: task-clock:u
+            fib_extra: --callgrind
+            sightglass_measure: cycles
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     steps:
@@ -37,6 +47,7 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup default stable
           sudo apt-get update
+          sudo apt-get install -y --no-install-recommends valgrind
           sudo apt-get install -y --no-install-recommends "linux-tools-$(uname -r)" linux-tools-common \
             || sudo apt-get install -y --no-install-recommends linux-tools-azure linux-tools-common
           sudo sysctl -w kernel.perf_event_paranoid=1
@@ -57,7 +68,7 @@ jobs:
           done
 
       - name: fib(42)
-        run: python3 "$RUNNER_TEMP/bench/fib.py" "$RUNNER_TEMP/engines" 10 | tee "$RUNNER_TEMP/engines/fib.txt"
+        run: python3 "$RUNNER_TEMP/bench/fib.py" "$RUNNER_TEMP/engines" 10 "${{ matrix.perf_events }}" ${{ matrix.fib_extra }} | tee "$RUNNER_TEMP/engines/fib.txt"
 
       - name: Sightglass default suite (execution)
         run: |
@@ -67,7 +78,7 @@ jobs:
           cargo build -q --release -p sightglass-cli
           E="$RUNNER_TEMP/engines"
           ./target/release/sightglass-cli benchmark \
-            --benchmark-phase execution -m perf-counters -i 10 --show-insignificant \
+            --benchmark-phase execution -m ${{ matrix.sightglass_measure }} -i 10 --show-insignificant \
             -e "$E/main/libwasmtime_bench_api.so" -e "$E/dup/libwasmtime_bench_api.so" \
             -e "$E/epi/libwasmtime_bench_api.so" -e "$E/both/libwasmtime_bench_api.so" \
             --name main --name dup --name epi --name both \

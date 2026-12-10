@@ -1,53 +1,74 @@
 #!/usr/bin/env python3
-"""Interleaved `perf stat` of fib(42) across the engine variants.
+"""Interleaved `perf stat` of fib(42) across the engine variants, plus an
+optional callgrind instruction count per variant.
 
-usage: fib.py ENGINES_DIR ROUNDS
-ENGINES_DIR/<variant>/wasmtime for each variant in VARIANTS.
+usage: fib.py ENGINES_DIR ROUNDS EVENTS [--callgrind]
+ENGINES_DIR/<variant>/wasmtime for each variant in VARIANTS; EVENTS is a
+comma-separated perf event list such as `cycles:u,instructions:u`.
 """
-import json, os, statistics, subprocess, sys
+import json, os, re, statistics, subprocess, sys
 
 VARIANTS = ["main", "dup", "epi", "both"]
 FLAGS = ["-W", "exceptions=y"]
 HERE = os.path.dirname(os.path.abspath(__file__))
-engines, rounds = sys.argv[1], int(sys.argv[2])
+engines, rounds, events = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+callgrind = "--callgrind" in sys.argv[4:]
+names = [e.split(":")[0] for e in events.split(",")]
+
+def run_cmd(v):
+    return [f"{engines}/{v}/wasmtime", "run", "--allow-precompiled", *FLAGS, f"{engines}/{v}/fib.cwasm"]
 
 for v in VARIANTS:
     subprocess.run([f"{engines}/{v}/wasmtime", "compile", *FLAGS, f"{HERE}/fib.wat",
                     "-o", f"{engines}/{v}/fib.cwasm"], check=True)
 
 def perf_stat(v):
-    out = subprocess.run(
-        ["perf", "stat", "-x", ",", "-e", "cycles:u,instructions:u",
-         f"{engines}/{v}/wasmtime", "run", "--allow-precompiled", *FLAGS, f"{engines}/{v}/fib.cwasm"],
-        capture_output=True, text=True, check=True).stderr
+    out = subprocess.run(["perf", "stat", "-x", ",", "-e", events, *run_cmd(v)],
+                         capture_output=True, text=True, check=True).stderr
     vals = {}
     for line in out.splitlines():
         f = line.split(",")
-        if len(f) > 2 and f[0].isdigit():
-            vals[f[2].split(":")[0]] = int(f[0])
-    return vals["cycles"], vals["instructions"]
+        if len(f) > 2 and f[2].split(":")[0] in names:
+            vals[f[2].split(":")[0]] = float(f[0])
+    missing = [n for n in names if n not in vals]
+    if missing:
+        sys.exit(f"perf did not report {missing}:\n{out}")
+    return vals
 
-data = {v: {"cycles": [], "instructions": []} for v in VARIANTS}
+data = {v: {n: [] for n in names} for v in VARIANTS}
 for r in range(rounds):
     order = VARIANTS[r % 4:] + VARIANTS[:r % 4]
     load = os.getloadavg()[0]
     cols = []
     for v in order:
-        c, i = perf_stat(v)
-        data[v]["cycles"].append(c)
-        data[v]["instructions"].append(i)
-        cols.append(f"{v}={c/1e9:.3f}G")
-    print(f"round {r+1:2d} load1={load:.2f} " + " ".join(cols), flush=True)
+        vals = perf_stat(v)
+        for n in names:
+            data[v][n].append(vals[n])
+        cols.append(f"{v}={vals[names[0]]:.4g}")
+    print(f"round {r+1:2d} load1={load:.2f} {names[0]}: " + " ".join(cols), flush=True)
 
-json.dump(data, open(f"{engines}/fib.json", "w"))
-base_c = statistics.median(data["main"]["cycles"])
-base_i = statistics.median(data["main"]["instructions"])
-lines = ["| variant | cycles (median) | vs main | instructions (median) | vs main |",
-         "|---|---:|---:|---:|---:|"]
+ir = {}
+if callgrind:
+    for v in VARIANTS:
+        err = subprocess.run(["valgrind", "--tool=callgrind", "--smc-check=all-non-file",
+                              f"--callgrind-out-file={engines}/{v}/callgrind.out", *run_cmd(v)],
+                             capture_output=True, text=True, check=True).stderr
+        ir[v] = int(re.search(r"Collected : (\d+)", err).group(1))
+        print(f"callgrind {v}: {ir[v]} instructions", flush=True)
+
+json.dump({"perf": data, "callgrind_ir": ir}, open(f"{engines}/fib.json", "w"))
+head = "| variant | " + " | ".join(f"{n} (median) | vs main" for n in names)
+if ir:
+    head += " | instructions (callgrind) | vs main"
+lines = [head + " |", "|---" + "|---:|---:" * (len(names) + bool(ir)) + "|"]
 for v in VARIANTS:
-    c = statistics.median(data[v]["cycles"])
-    i = statistics.median(data[v]["instructions"])
-    lines.append(f"| {v} | {c/1e9:.3f} G | {100*(c/base_c-1):+.1f}% | {i/1e9:.3f} G | {100*(i/base_i-1):+.1f}% |")
+    row = f"| {v} |"
+    for n in names:
+        m, b = statistics.median(data[v][n]), statistics.median(data["main"][n])
+        row += f" {m:.6g} | {100*(m/b-1):+.1f}% |"
+    if ir:
+        row += f" {ir[v]} | {100*(ir[v]/ir['main']-1):+.2f}% |"
+    lines.append(row)
 print("\n".join(lines))
 summary = os.environ.get("GITHUB_STEP_SUMMARY")
 if summary:
