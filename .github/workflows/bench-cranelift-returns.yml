@@ -1,6 +1,7 @@
-# Measures the two Cranelift return-path changes separately against main:
-#   main = upstream main, jt = mid-end jump threading pass, epi = x64 epilogue
-#   without the RSP add (frame-pointer conditional), jtepi = jt + epi.
+# Checks that the x64 epilogue refactor keeps the effect of the PR:
+#   main = upstream main, epi = the PR before the review fix (RSP add skipped
+#   when there is a frame pointer), epi2 = the PR after it (RSP restored from
+#   RBP in gen_clobber_restore).
 name: Bench Cranelift returns
 
 on:
@@ -17,9 +18,8 @@ defaults:
 
 env:
   REV_MAIN: b66d03eaff7fe193a764e0755aa0451dc69a24de
-  REV_JT: 6fc465e6b0e05cdfeb72226b50e0e10bfdeaad17
-  REV_EPI: 59ae8c2fa98f7209da93755ca7969e1ff3cad5aa
-  VARIANTS: main jt epi jtepi
+  REV_EPI: 1e02588040612f686498e4e944077d002a2b751f
+  VARIANTS: main epi epi2
   SIGHTGLASS_REV: f0d2040f4b1c521be5b763241f5c3b1146efff97
   CARGO_INCREMENTAL: 0
 
@@ -53,16 +53,16 @@ jobs:
           sudo sysctl -w kernel.perf_event_paranoid=1
           lscpu | grep -E 'Model name|^CPU\(s\)'
 
-      - name: Build the four engines
+      - name: Build the engines
         run: |
           cp -r bench/cranelift-returns "$RUNNER_TEMP/bench"
           git submodule update --init --depth 1
-          for pair in main:$REV_MAIN jt:$REV_JT epi:$REV_EPI jtepi:$REV_JT; do
+          for pair in main:$REV_MAIN epi:$REV_EPI epi2:$REV_EPI; do
             name=${pair%%:*}; rev=${pair#*:}
             git checkout -q --detach "$rev"
-            if [ "$name" = jtepi ]; then
-              # Only the code change; the blessed test expectations conflict.
-              git diff "$REV_MAIN" "$REV_EPI" -- cranelift/codegen/src/isa/x64/abi.rs | git apply
+            if [ "$name" = epi2 ]; then
+              # The review fix, not pushed to the PR yet.
+              git apply "$RUNNER_TEMP/bench/epi2.patch"
             fi
             echo "::group::build $name ($rev)"
             cargo build --release -p wasmtime-cli -p wasmtime-bench-api
@@ -82,8 +82,7 @@ jobs:
           git checkout -q "$SIGHTGLASS_REV"
           cargo build -q --release -p sightglass-cli
 
-      # libsodium-hash3 looked 15-20% slower with jt in noisy local runs, so
-      # count its instructions, which are not affected by machine load.
+      # Instruction counts are not affected by machine load.
       - name: Sightglass libsodium hash benchmarks (execution, callgrind)
         run: |
           cd "$RUNNER_TEMP/sightglass"
