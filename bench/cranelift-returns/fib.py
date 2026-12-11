@@ -8,7 +8,7 @@ comma-separated perf event list such as `cycles:u,instructions:u`.
 """
 import json, os, re, statistics, subprocess, sys
 
-VARIANTS = ["main", "dup", "epi", "both"]
+VARIANTS = os.environ.get("VARIANTS", "main dup epi both").split()
 FLAGS = ["-W", "exceptions=y"]
 HERE = os.path.dirname(os.path.abspath(__file__))
 engines, rounds, events = sys.argv[1], int(sys.argv[2]), sys.argv[3]
@@ -37,7 +37,8 @@ def perf_stat(v):
 
 data = {v: {n: [] for n in names} for v in VARIANTS}
 for r in range(rounds):
-    order = VARIANTS[r % 4:] + VARIANTS[:r % 4]
+    k = r % len(VARIANTS)
+    order = VARIANTS[k:] + VARIANTS[:k]
     load = os.getloadavg()[0]
     cols = []
     for v in order:

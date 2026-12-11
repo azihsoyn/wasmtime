@@ -1,6 +1,6 @@
 # Measures the two Cranelift return-path changes separately against main:
-#   main = upstream main, dup = per-path `return`s, epi = x64 epilogue without
-#   the RSP add, both = dup + epi.
+#   main = upstream main, jt = mid-end jump threading pass, epi = x64 epilogue
+#   without the RSP add (frame-pointer conditional), jtepi = jt + epi.
 name: Bench Cranelift returns
 
 on:
@@ -17,9 +17,9 @@ defaults:
 
 env:
   REV_MAIN: b66d03eaff7fe193a764e0755aa0451dc69a24de
-  REV_DUP: 6e1afcd9bcc62547e667a7c25e439b5c7d14ab68
-  REV_EPI: 5ec2b9887669a7aa40783512c24fb3628f6ea867
-  REV_BOTH: 5ec78c4b774d237bf6bbff27761c4e37a998ae33
+  REV_JT: 6fc465e6b0e05cdfeb72226b50e0e10bfdeaad17
+  REV_EPI: 59ae8c2fa98f7209da93755ca7969e1ff3cad5aa
+  VARIANTS: main jt epi jtepi
   SIGHTGLASS_REV: f0d2040f4b1c521be5b763241f5c3b1146efff97
   CARGO_INCREMENTAL: 0
 
@@ -36,7 +36,7 @@ jobs:
             fib_extra: --callgrind
             sightglass_measure: cycles
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 150
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,12 +57,17 @@ jobs:
         run: |
           cp -r bench/cranelift-returns "$RUNNER_TEMP/bench"
           git submodule update --init --depth 1
-          for pair in main:$REV_MAIN dup:$REV_DUP epi:$REV_EPI both:$REV_BOTH; do
+          for pair in main:$REV_MAIN jt:$REV_JT epi:$REV_EPI jtepi:$REV_JT; do
             name=${pair%%:*}; rev=${pair#*:}
             git checkout -q --detach "$rev"
+            if [ "$name" = jtepi ]; then
+              # Only the code change; the blessed test expectations conflict.
+              git diff "$REV_MAIN" "$REV_EPI" -- cranelift/codegen/src/isa/x64/abi.rs | git apply
+            fi
             echo "::group::build $name ($rev)"
             cargo build --release -p wasmtime-cli -p wasmtime-bench-api
             echo "::endgroup::"
+            git checkout -q -- .
             mkdir -p "$RUNNER_TEMP/engines/$name"
             cp target/release/wasmtime target/release/libwasmtime_bench_api.so "$RUNNER_TEMP/engines/$name/"
           done
@@ -70,18 +75,38 @@ jobs:
       - name: fib(42)
         run: python3 "$RUNNER_TEMP/bench/fib.py" "$RUNNER_TEMP/engines" 10 "${{ matrix.perf_events }}" ${{ matrix.fib_extra }} | tee "$RUNNER_TEMP/engines/fib.txt"
 
-      - name: Sightglass default suite (execution)
+      - name: Build Sightglass
         run: |
           git clone -q https://github.com/bytecodealliance/sightglass.git "$RUNNER_TEMP/sightglass"
           cd "$RUNNER_TEMP/sightglass"
           git checkout -q "$SIGHTGLASS_REV"
           cargo build -q --release -p sightglass-cli
+
+      # libsodium-hash3 looked 15-20% slower with jt in noisy local runs, so
+      # count its instructions, which are not affected by machine load.
+      - name: Sightglass libsodium hash benchmarks (execution, callgrind)
+        run: |
+          cd "$RUNNER_TEMP/sightglass"
           E="$RUNNER_TEMP/engines"
+          args=(); for v in $VARIANTS; do args+=(-e "$E/$v/libwasmtime_bench_api.so" --name "$v"); done
           ./target/release/sightglass-cli benchmark \
-            --benchmark-phase execution -m ${{ matrix.sightglass_measure }} -i 10 --show-insignificant \
-            -e "$E/main/libwasmtime_bench_api.so" -e "$E/dup/libwasmtime_bench_api.so" \
-            -e "$E/epi/libwasmtime_bench_api.so" -e "$E/both/libwasmtime_bench_api.so" \
-            --name main --name dup --name epi --name both \
+            --benchmark-phase execution -m callgrind -i 2 --show-insignificant "${args[@]}" \
+            -- benchmarks/libsodium/libsodium-hash3.wasm benchmarks/libsodium/libsodium-generichash3.wasm \
+            | tee "$E/sightglass-callgrind.txt"
+          {
+            echo "### libsodium hash benchmarks, execution, callgrind"
+            echo '```'
+            cat "$E/sightglass-callgrind.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sightglass default suite (execution)
+        run: |
+          cd "$RUNNER_TEMP/sightglass"
+          E="$RUNNER_TEMP/engines"
+          args=(); for v in $VARIANTS; do args+=(-e "$E/$v/libwasmtime_bench_api.so" --name "$v"); done
+          ./target/release/sightglass-cli benchmark \
+            --benchmark-phase execution -m ${{ matrix.sightglass_measure }} -i 10 --show-insignificant "${args[@]}" \
             -- benchmarks/default.suite | tee "$E/sightglass.txt"
           {
             echo "### Sightglass default suite, execution, geomeans"
