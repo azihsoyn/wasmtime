@@ -1,7 +1,7 @@
 # Measures a change to rematerialization, on upstream main:
 #   main = upstream main, remat = don't rematerialize ops with a non-constant
 #   operand outside the loop that defines them, remat2 = only right after the
-#   loop exit.
+#   loop exit, remat3 = also only for the next value of a loop variable.
 name: Bench Cranelift returns
 
 on:
@@ -18,7 +18,7 @@ defaults:
 
 env:
   REV_MAIN: 50ae669864713e650ddbb64466907d3cfe6ce435
-  VARIANTS: main remat remat2
+  VARIANTS: main remat2 remat3
   SIGHTGLASS_REV: f0d2040f4b1c521be5b763241f5c3b1146efff97
   CARGO_INCREMENTAL: 0
 
