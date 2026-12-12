@@ -1,6 +1,6 @@
-# Splits the effect of the jump threading PR, measured on upstream main:
-#   main = upstream main, dup = return duplication only, jt = the whole pass
-#   (return duplication and threading through jump-only blocks).
+# Measures a change to rematerialization, on upstream main:
+#   main = upstream main, remat = don't rematerialize ops with a non-constant
+#   operand outside the loop that defines them.
 name: Bench Cranelift returns
 
 on:
@@ -17,7 +17,7 @@ defaults:
 
 env:
   REV_MAIN: 50ae669864713e650ddbb64466907d3cfe6ce435
-  VARIANTS: main dup jt
+  VARIANTS: main remat
   SIGHTGLASS_REV: f0d2040f4b1c521be5b763241f5c3b1146efff97
   CARGO_INCREMENTAL: 0
 
@@ -84,19 +84,21 @@ jobs:
           cargo build -q --release -p sightglass-cli
 
       # Instruction counts are not affected by machine load.
-      - name: Sightglass libsodium hash benchmarks (execution, callgrind)
+      - name: Sightglass default suite and generichash3 (execution, callgrind)
         run: |
           cd "$RUNNER_TEMP/sightglass"
           E="$RUNNER_TEMP/engines"
           args=(); for v in $VARIANTS; do args+=(-e "$E/$v/libwasmtime_bench_api.so" --name "$v"); done
           ./target/release/sightglass-cli benchmark \
-            --benchmark-phase execution -m callgrind -i 2 --show-insignificant "${args[@]}" \
-            -- benchmarks/libsodium/libsodium-hash3.wasm benchmarks/libsodium/libsodium-generichash3.wasm \
-            | tee "$E/sightglass-callgrind.txt"
+            --benchmark-phase execution -m callgrind -i 1 --show-insignificant "${args[@]}" \
+            -- benchmarks/default.suite | tee "$E/sightglass-callgrind.txt"
+          ./target/release/sightglass-cli benchmark \
+            --benchmark-phase execution -m callgrind -i 1 --show-insignificant "${args[@]}" \
+            -- benchmarks/libsodium/libsodium-generichash3.wasm | tee "$E/sightglass-callgrind-generichash3.txt"
           {
-            echo "### libsodium hash benchmarks, execution, callgrind"
+            echo "### Sightglass default suite and generichash3, execution, callgrind"
             echo '```'
-            cat "$E/sightglass-callgrind.txt"
+            cat "$E/sightglass-callgrind.txt" "$E/sightglass-callgrind-generichash3.txt"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 

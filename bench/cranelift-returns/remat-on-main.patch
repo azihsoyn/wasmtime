@@ -1,0 +1,45 @@
+diff --git a/cranelift/codegen/src/egraph/elaborate.rs b/cranelift/codegen/src/egraph/elaborate.rs
+index 17efd465..517392e5 100644
+--- a/cranelift/codegen/src/egraph/elaborate.rs
++++ b/cranelift/codegen/src/egraph/elaborate.rs
+@@ -488,11 +488,24 @@ impl<'a> Elaborator<'a> {
+         value_to_best_value: &SecondaryMap<Value, BestEntry>,
+         func: &mut Function,
+         remat_copies: &mut FxHashMap<(Block, Value), Value>,
++        loop_analysis: &LoopAnalysis,
+         insert_block: Block,
+         before: Inst,
+         arg: &mut ElaboratedValue,
+         stats: &mut Stats,
+     ) -> bool {
++        // Recomputing an op with a non-constant operand after leaving the
++        // loop that defined it keeps that operand live alongside the result
++        // across the back edge, which costs moves in the loop.
++        if let Some(lp) = loop_analysis.innermost_loop(arg.in_block) {
++            if !loop_analysis.is_in_loop(insert_block, lp) {
++                if let Some(inst) = func.dfg.value_def(arg.value).inst() {
++                    if func.dfg.inst_values(inst).next().is_some() {
++                        return false;
++                    }
++                }
++            }
++        }
+         // TODO (#7313): we may want to consider recursive
+         // rematerialization as well. We could process the arguments of
+         // the rematerialized instruction up to a certain depth. This
+@@ -720,6 +733,7 @@ impl<'a> Elaborator<'a> {
+                             &self.value_to_best_value,
+                             &mut self.func,
+                             &mut self.remat_copies,
++                            &self.loop_analysis,
+                             insert_block,
+                             before,
+                             arg_value,
+@@ -872,6 +886,7 @@ impl<'a> Elaborator<'a> {
+                     &self.value_to_best_value,
+                     &mut self.func,
+                     &mut self.remat_copies,
++                    &self.loop_analysis,
+                     block,
+                     inst,
+                     &mut new_arg,
