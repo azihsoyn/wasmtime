@@ -1,0 +1,79 @@
+diff --git a/cranelift/codegen/src/egraph/elaborate.rs b/cranelift/codegen/src/egraph/elaborate.rs
+index 17efd465..b9d0f9df 100644
+--- a/cranelift/codegen/src/egraph/elaborate.rs
++++ b/cranelift/codegen/src/egraph/elaborate.rs
+@@ -480,6 +480,27 @@ impl<'a> Elaborator<'a> {
+         self.elab_result_stack.pop().unwrap()
+     }
+ 
++    /// Whether `block` is immediately dominated by a block in `lp`, possibly
++    /// through blocks that only jump.
++    fn is_loop_exit(
++        func: &Function,
++        loop_analysis: &LoopAnalysis,
++        domtree: &DominatorTree,
++        lp: Loop,
++        mut block: Block,
++    ) -> bool {
++        while let Some(idom) = domtree.idom(block) {
++            if loop_analysis.is_in_loop(idom, lp) {
++                return true;
++            }
++            if func.layout.first_inst(idom) != func.layout.last_inst(idom) {
++                return false;
++            }
++            block = idom;
++        }
++        false
++    }
++
+     /// Possibly rematerialize the instruction producing the value in
+     /// `arg` and rewrite `arg` to refer to it, if needed. Returns
+     /// `true` if a rewrite occurred.
+@@ -488,11 +509,28 @@ impl<'a> Elaborator<'a> {
+         value_to_best_value: &SecondaryMap<Value, BestEntry>,
+         func: &mut Function,
+         remat_copies: &mut FxHashMap<(Block, Value), Value>,
++        loop_analysis: &LoopAnalysis,
++        domtree: &DominatorTree,
+         insert_block: Block,
+         before: Inst,
+         arg: &mut ElaboratedValue,
+         stats: &mut Stats,
+     ) -> bool {
++        // Recomputing an op with a non-constant operand right after leaving
++        // the loop that defined it keeps that operand live alongside the
++        // result across the back edge, which costs moves in the loop. Further
++        // from the loop, keeping the result live instead may cost a spill.
++        if let Some(lp) = loop_analysis.innermost_loop(arg.in_block) {
++            if !loop_analysis.is_in_loop(insert_block, lp)
++                && Self::is_loop_exit(func, loop_analysis, domtree, lp, insert_block)
++            {
++                if let Some(inst) = func.dfg.value_def(arg.value).inst() {
++                    if func.dfg.inst_values(inst).next().is_some() {
++                        return false;
++                    }
++                }
++            }
++        }
+         // TODO (#7313): we may want to consider recursive
+         // rematerialization as well. We could process the arguments of
+         // the rematerialized instruction up to a certain depth. This
+@@ -720,6 +758,8 @@ impl<'a> Elaborator<'a> {
+                             &self.value_to_best_value,
+                             &mut self.func,
+                             &mut self.remat_copies,
++                            &self.loop_analysis,
++                            &self.domtree,
+                             insert_block,
+                             before,
+                             arg_value,
+@@ -872,6 +912,8 @@ impl<'a> Elaborator<'a> {
+                     &self.value_to_best_value,
+                     &mut self.func,
+                     &mut self.remat_copies,
++                    &self.loop_analysis,
++                    &self.domtree,
+                     block,
+                     inst,
+                     &mut new_arg,
