@@ -1,0 +1,408 @@
+cranelift/codegen/meta/src/shared/settings.rs --- Rust
+67 67         true,
+68 68     );
+.. 69 
+.. 70     settings.add_bool(
+.. 71         "enable_jump_threading",
+.. 72         "Merge blocks that are only reached by a jump into the jumping block.",
+.. 73         r#"
+.. 74             This enables a pass before the egraph pass that merges a block
+.. 75             ending in `jump` with the jump's target when that target has no
+.. 76             other predecessor.
+.. 77             Only effective when `opt_level` is `speed` or `speed_and_size`.
+.. 78         "#,
+.. 79         true,
+.. 80     );
+69 81 
+70 82     settings.add_bool(
+71 83         "enable_licm",
+
+cranelift/codegen/src/context.rs --- 1/3 --- Rust
+ 16  16 use crate::inline::{Inline, do_inlining};
+ 17  17 use crate::ir::Function;
+ 18  18 use crate::isa::TargetIsa;
+ ..  19 use crate::jump_threading::do_jump_threading;
+ 19  20 use crate::loop_analysis::LoopAnalysis;
+ 20  21 use crate::machinst::{CompiledCode, CompiledCodeStencil};
+ 21  22 use crate::nan_canonicalization::do_nan_canonicalization;
+
+cranelift/codegen/src/context.rs --- 2/3 --- Rust
+185 186 
+186 187         self.verify_if(isa)?;
+... 188 
+... 189         if opt_level != OptLevel::None && isa.flags().enable_jump_threading() {
+... 190             self.jump_threading(isa)?;
+... 191         }
+187 192 
+188 193         self.compute_cfg();
+189 194         self.compute_domtree();
+
+cranelift/codegen/src/context.rs --- 3/3 --- Rust
+289 294         Ok(())
+290 295     }
+... 296 
+... 297     /// Perform jump threading, keeping the CFG and dominator tree up to date.
+... 298     pub fn jump_threading<'a, FOI: Into<FlagsOrIsa<'a>>>(
+... 299         &mut self,
+... 300         fisa: FOI,
+... 301     ) -> CodegenResult<()> {
+... 302         if do_jump_threading(&mut self.func) {
+... 303             self.cfg.clear();
+... 304             self.domtree.clear();
+... 305             self.verify_if(fisa)?;
+... 306         }
+... 307         Ok(())
+... 308     }
+291 309 
+292 310     /// Perform NaN canonicalizing rewrites on the function.
+293 311     pub fn canonicalize_nans(&mut self, isa: &dyn TargetIsa) -> CodegenResult<()> {
+
+cranelift/codegen/src/jump_threading.rs --- Rust
+  1 //! Jump threading.
+  2 //!
+  3 //! This pass removes control-flow edges into blocks that do nothing but
+  4 //! transfer control elsewhere:
+  5 //!
+  6 //! * A `jump` into a block whose only instruction is `return` is replaced with
+  7 //!   a copy of that `return`, with the block's parameters substituted by the
+  8 //!   jump's arguments, as long as all of the block's predecessors are such
+  9 //!   jumps and there are only a few of them.
+ 10 //!
+ 11 //! * A branch edge into a parameterless block whose only instruction is `jump`
+ 12 //!   is redirected to that jump's destination, with the same arguments.
+ 13 //!
+ 14 //! Any value used by the forwarded block's terminator other than its own
+ 15 //! parameters is defined in a block that strictly dominates it, and therefore
+ 16 //! dominates all of its predecessors, so it is valid at the rewritten edge too.
+ 17 //! Jump-only blocks with parameters are not threaded around: those parameters
+ 18 //! may be used by blocks they dominate, and finding out would mean scanning
+ 19 //! the whole function.
+ 20 //!
+ 21 //! Blocks left without predecessors are not removed here; the pass runs before
+ 22 //! the CFG is computed so that unreachable code elimination removes them.
+ 23 
+ 24 use crate::cursor::{Cursor, FuncCursor};
+ 25 use crate::ir::{self, Block, BlockArg, BlockCall, Function, Inst, InstBuilder, Opcode, Value};
+ 26 use crate::timing;
+ 27 use crate::trace;
+ 28 use alloc::vec::Vec;
+ 29 use cranelift_entity::{EntitySet, SecondaryMap};
+ 30 
+ 31 /// Upper bound on how many jump-only blocks a single edge is threaded through,
+ 32 /// so that a cycle of jump-only blocks cannot loop forever.
+ 33 const MAX_THREAD_STEPS: usize = 8;
+ 34 
+ 35 /// A return-only block is duplicated into its `jump` predecessors only when it
+ 36 /// has at most this many of them, to bound code growth.
+ 37 const MAX_RETURN_DUPLICATES: u32 = 4;
+ 38 
+ 39 /// Upper bound on the rounds of return duplication. A round can turn a block
+ 40 /// that only jumped to a return-only block into a return-only block itself.
+ 41 const MAX_RETURN_ROUNDS: usize = 4;
+ 42 
+ 43 /// Perform jump threading. Returns `true` if the function was changed.
+ 44 pub fn do_jump_threading(func: &mut Function) -> bool {
+ 45     let _tt = timing::jump_threading();
+ 46     // Returns are duplicated first: threading a branch through a block that
+ 47     // only jumps to a return-only block would otherwise leave a branch to the
+ 48     // shared return block instead of a block that returns directly.
+ 49     // Measuring return duplication alone.
+ 50     let _ = thread_jumps;
+ 51     duplicate_returns(func)
+ 52 }
+ 53 
+ 54 /// The only instruction of `block`, if it has exactly one.
+ 55 fn sole_inst(func: &Function, block: Block) -> Option<Inst> {
+ 56     let first = func.layout.first_inst(block)?;
+ 57     (func.layout.last_inst(block) == Some(first)).then_some(first)
+ 58 }
+ 59 
+ 60 /// Blocks that are branched to from themselves or a later block in the
+ 61 /// layout. This over-approximates the targets of back edges without needing a
+ 62 /// dominator tree; it only decides where threading is skipped.
+ 63 fn loop_headers(func: &Function) -> EntitySet<Block> {
+ 64     let mut headers = EntitySet::with_capacity(func.dfg.num_blocks());
+ 65     let mut seen = EntitySet::with_capacity(func.dfg.num_blocks());
+ 66     for block in func.layout.blocks() {
+ 67         seen.insert(block);
+ 68         let Some(term) = func.layout.last_inst(block) else {
+ 69             continue;
+ 70         };
+ 71         let dfg = &func.dfg;
+ 72         for call in dfg.insts[term].branch_destination(&dfg.jump_tables, &dfg.exception_tables) {
+ 73             let target = call.block(&dfg.value_lists);
+ 74             if seen.contains(target) {
+ 75                 headers.insert(target);
+ 76             }
+ 77         }
+ 78     }
+ 79     headers
+ 80 }
+ 81 
+ 82 /// Replace uses of `params` with the corresponding `args`.
+ 83 fn substitute(func: &Function, value: Value, params: &[Value], args: &[Value]) -> Value {
+ 84     let value = func.dfg.resolve_aliases(value);
+ 85     match params.iter().position(|&p| p == value) {
+ 86         Some(i) => args[i],
+ 87         None => value,
+ 88     }
+ 89 }
+ 90 
+ 91 /// The edge's arguments, if they are all plain values.
+ 92 fn edge_values(func: &Function, call: BlockCall) -> Option<Vec<Value>> {
+ 93     call.args(&func.dfg.value_lists)
+ 94         .map(|arg| arg.as_value())
+ 95         .collect()
+ 96 }
+ 97 
+ 98 fn num_destinations(func: &Function, term: Inst) -> usize {
+ 99     let dfg = &func.dfg;
+100     dfg.insts[term]
+101         .branch_destination(&dfg.jump_tables, &dfg.exception_tables)
+102         .len()
+103 }
+104 
+105 fn thread_jumps(func: &mut Function) -> bool {
+106     // Edges are not redirected to a loop header, so that a jump-only block in
+107     // front of a loop stays available as its preheader for LICM.
+108     let loop_headers = loop_headers(func);
+109     let mut changed = false;
+110     let mut pos = FuncCursor::new(func);
+111     while let Some(block) = pos.next_block() {
+112         let Some(term) = pos.func.layout.last_inst(block) else {
+113             continue;
+114         };
+115         // Leave `try_call` edges alone.
+116         if !matches!(
+117             pos.func.dfg.insts[term].opcode(),
+118             Opcode::Jump | Opcode::Brif | Opcode::BrTable
+119         ) {
+120             continue;
+121         }
+122         let mut i = 0;
+123         // A `brif` may turn into a `jump` while its edges are threaded, so the
+124         // number of destinations is re-read each time.
+125         while i < num_destinations(pos.func, term) {
+126             for _ in 0..MAX_THREAD_STEPS {
+127                 if i >= num_destinations(pos.func, term)
+128                     || !thread_edge(pos.func, &loop_headers, term, i)
+129                 {
+130                     break;
+131                 }
+132                 changed = true;
+133             }
+134             i += 1;
+135         }
+136     }
+137     changed
+138 }
+139 
+140 /// Thread the `i`th destination of `term` through its target if the target is
+141 /// a parameterless jump-only block. Returns `true` if `term` was changed.
+142 fn thread_edge(func: &mut Function, loop_headers: &EntitySet<Block>, term: Inst, i: usize) -> bool {
+143     let dfg = &func.dfg;
+144     let call = dfg.insts[term].branch_destination(&dfg.jump_tables, &dfg.exception_tables)[i];
+145     let target = call.block(&dfg.value_lists);
+146     if !dfg.block_params(target).is_empty() || func.layout.is_cold(target) {
+147         return false;
+148     }
+149     let Some(jump) = sole_inst(func, target) else {
+150         return false;
+151     };
+152     let ir::InstructionData::Jump {
+153         opcode: Opcode::Jump,
+154         destination,
+155     } = dfg.insts[jump]
+156     else {
+157         return false;
+158     };
+159     let next = destination.block(&dfg.value_lists);
+160     if next == target || loop_headers.contains(next) {
+161         return false;
+162     }
+163 
+164     // Two `brif` edges into the same block need distinct edge blocks when
+165     // lowered, unless they are identical and the `brif` can become a `jump`.
+166     if let ir::InstructionData::Brif { blocks, .. } = dfg.insts[term] {
+167         let other = blocks[1 - i];
+168         if other.block(&dfg.value_lists) == next {
+169             let pool = &dfg.value_lists;
+170             let resolve = |arg: BlockArg| arg.as_value().map(|v| dfg.resolve_aliases(v));
+171             if !other
+172                 .args(pool)
+173                 .map(resolve)
+174                 .eq(destination.args(pool).map(resolve))
+175             {
+176                 return false;
+177             }
+178             trace!("jump threading: {term} becomes a jump to {next}");
+179             let args: Vec<BlockArg> = destination.args(pool).collect();
+180             func.replace(term).jump(next, &args);
+181             return true;
+182         }
+183     }
+184 
+185     trace!("jump threading: {term} edge {i} {target} -> {next}");
+186     let dfg = &mut func.dfg;
+187     let new_call = destination.deep_clone(&mut dfg.value_lists);
+188     dfg.insts[term].branch_destination_mut(&mut dfg.jump_tables, &mut dfg.exception_tables)[i] =
+189         new_call;
+190     true
+191 }
+192 
+193 fn duplicate_returns(func: &mut Function) -> bool {
+194     let mut changed = false;
+195     for _ in 0..MAX_RETURN_ROUNDS {
+196         if !duplicate_returns_round(func) {
+197             break;
+198         }
+199         changed = true;
+200     }
+201     changed
+202 }
+203 
+204 /// The `jump` terminating `block` and its destination, if that destination is
+205 /// a return-only block other than `block` itself.
+206 fn jump_to_return_block(func: &Function, block: Block) -> Option<(Inst, BlockCall, Inst)> {
+207     let term = func.layout.last_inst(block)?;
+208     let ir::InstructionData::Jump {
+209         opcode: Opcode::Jump,
+210         destination,
+211     } = func.dfg.insts[term]
+212     else {
+213         return None;
+214     };
+215     let target = destination.block(&func.dfg.value_lists);
+216     if target == block {
+217         return None;
+218     }
+219     let ret = sole_inst(func, target)?;
+220     (func.dfg.insts[ret].opcode() == Opcode::Return).then_some((term, destination, ret))
+221 }
+222 
+223 fn duplicate_returns_round(func: &mut Function) -> bool {
+224     let mut jump_preds: SecondaryMap<Block, u32> = SecondaryMap::new();
+225     let mut all_preds: SecondaryMap<Block, u32> = SecondaryMap::new();
+226     let mut jumps = Vec::new();
+227     for block in func.layout.blocks() {
+228         if let Some((term, destination, ret)) = jump_to_return_block(func, block) {
+229             jump_preds[destination.block(&func.dfg.value_lists)] += 1;
+230             jumps.push((term, destination, ret));
+231         }
+232         if let Some(term) = func.layout.last_inst(block) {
+233             let dfg = &func.dfg;
+234             for call in dfg.insts[term].branch_destination(&dfg.jump_tables, &dfg.exception_tables)
+235             {
+236                 all_preds[call.block(&dfg.value_lists)] += 1;
+237             }
+238         }
+239     }
+240 
+241     let mut changed = false;
+242     for (term, destination, ret) in jumps {
+243         let target = destination.block(&func.dfg.value_lists);
+244         // Only duplicate when every edge into the block is such a `jump`, so
+245         // that the block itself goes away instead of being kept next to the
+246         // copies.
+247         if jump_preds[target] > MAX_RETURN_DUPLICATES || jump_preds[target] != all_preds[target] {
+248             continue;
+249         }
+250         let Some(args) = edge_values(func, destination) else {
+251             continue;
+252         };
+253         let params = func.dfg.block_params(target);
+254         let values: Vec<Value> = func
+255             .dfg
+256             .inst_args(ret)
+257             .iter()
+258             .map(|&v| substitute(func, v, params, &args))
+259             .collect();
+260         trace!("jump threading: {term} duplicates the return of {target}");
+261         func.replace(term).return_(&values);
+262         changed = true;
+263     }
+264     changed
+265 }
+266 
+
+cranelift/codegen/src/lib.rs --- Rust
+89 89 mod egraph;
+90 90 mod inst_predicates;
+91 91 mod isle_prelude;
+.. 92 mod jump_threading;
+92 93 mod nan_canonicalization;
+93 94 mod opts;
+94 95 mod ranges;
+
+cranelift/codegen/src/settings.rs --- Rust
+486         let b = builder();           486         let b = builder();
+487         let f = Flags::new(b);       487         let f = Flags::new(b);
+488         let actual = f.to_string();  488         let actual = f.to_string();
+489         let expected = r#"[shared]   489         let expected = r#"[shared]
+490 regalloc_algorithm = "backtracking"  490 regalloc_algorithm = "backtracking"
+491 opt_level = "none"                   491 opt_level = "none"
+492 tls_model = "none"                   492 tls_model = "none"
+493 stack_switch_model = "none"          493 stack_switch_model = "none"
+494 libcall_call_conv = "isa_default"    494 libcall_call_conv = "isa_default"
+495 probestack_size_log2 = 12            495 probestack_size_log2 = 12
+496 probestack_strategy = "outline"      496 probestack_strategy = "outline"
+497 bb_padding_log2_minus_one = 0        497 bb_padding_log2_minus_one = 0
+498 log2_min_function_alignment = 0      498 log2_min_function_alignment = 0
+499 regalloc_checker = false             499 regalloc_checker = false
+500 regalloc_verbose_logs = false        500 regalloc_verbose_logs = false
+501 enable_alias_analysis = true         501 enable_alias_analysis = true
+...                                      502 enable_jump_threading = true
+502 enable_licm = true                   503 enable_licm = true
+503 enable_verifier = true               504 enable_verifier = true
+504 is_pic = false                       505 is_pic = false
+505 use_colocated_libcalls = false       506 use_colocated_libcalls = false
+506 enable_nan_canonicalization = false  507 enable_nan_canonicalization = false
+507 enable_pinned_reg = false            508 enable_pinned_reg = false
+508 separate_constant_pool = false       509 separate_constant_pool = false
+509 enable_llvm_abi_extensions = false   510 enable_llvm_abi_extensions = false
+510 enable_multi_ret_implicit_sret = fa  511 enable_multi_ret_implicit_sret = fa
+... lse                                  ... lse
+511 unwind_info = true                   512 unwind_info = true
+512 preserve_frame_pointers = false      513 preserve_frame_pointers = false
+513 machine_code_cfg_info = false        514 machine_code_cfg_info = false
+514 enable_probestack = false            515 enable_probestack = false
+515 enable_heap_access_spectre_mitigati  516 enable_heap_access_spectre_mitigati
+... on = true                            ... on = true
+516 enable_table_access_spectre_mitigat  517 enable_table_access_spectre_mitigat
+... ion = true                           ... ion = true
+517 enable_incremental_compilation_cach  518 enable_incremental_compilation_cach
+... e_checks = false                     ... e_checks = false
+518 enable_compact_unwind_abi = false    519 enable_compact_unwind_abi = false
+519 "#;                                  520 "#;
+520         if actual != expected {      521         if actual != expected {
+521             panic!(                  522             panic!(
+522                 "Default settings d  523                 "Default settings d
+... o not match expectations:\n\n{}",    ... o not match expectations:\n\n{}",
+
+cranelift/codegen/src/timing.rs --- Rust
+64 64     licm: "Loop invariant code motion",
+65 65     unreachable_code: "Remove unreachable blocks",
+66 66     remove_constant_phis: "Remove constant phi-nodes",
+.. 67     jump_threading: "Jump threading",
+67 68 
+68 69     vcode_lower: "VCode lowering",
+69 70     vcode_emit: "VCode emission",
+
+cranelift/fuzzgen/src/lib.rs --- Rust
+185 185         //   aarch64: https://github.com/bytecodealliance/wasmtime/issues/2735
+186 186         let bool_settings = [
+187 187             "enable_alias_analysis",
+... 188             "enable_jump_threading",
+188 189             "enable_licm",
+189 190             "unwind_info",
+190 191             "preserve_frame_pointers",
+
+crates/wasmtime/src/engine.rs --- Rust
+522 522             | "tls_model" // wasmtime doesn't use tls right now
+523 523             | "opt_level" // opt level doesn't change semantics
+524 524             | "enable_alias_analysis" // alias analysis-based opts don't change semantics
+... 525             | "enable_jump_threading" // jump threading doesn't change semantics
+525 526             | "enable_licm" // LICM doesn't change semantics
+526 527             | "probestack_size_log2" // probestack above asserted disabled
+527 528             | "regalloc" // shouldn't change semantics
+

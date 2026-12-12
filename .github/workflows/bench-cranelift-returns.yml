@@ -1,7 +1,6 @@
-# Checks that the x64 epilogue refactor keeps the effect of the PR:
-#   main = upstream main, epi = the PR before the review fix (RSP add skipped
-#   when there is a frame pointer), epi2 = the PR after it (RSP restored from
-#   RBP in gen_clobber_restore).
+# Splits the effect of the jump threading PR, measured on upstream main:
+#   main = upstream main, dup = return duplication only, jt = the whole pass
+#   (return duplication and threading through jump-only blocks).
 name: Bench Cranelift returns
 
 on:
@@ -17,9 +16,8 @@ defaults:
     shell: bash
 
 env:
-  REV_MAIN: b66d03eaff7fe193a764e0755aa0451dc69a24de
-  REV_EPI: 1e02588040612f686498e4e944077d002a2b751f
-  VARIANTS: main epi epi2
+  REV_MAIN: 50ae669864713e650ddbb64466907d3cfe6ce435
+  VARIANTS: main dup jt
   SIGHTGLASS_REV: f0d2040f4b1c521be5b763241f5c3b1146efff97
   CARGO_INCREMENTAL: 0
 
@@ -56,18 +54,21 @@ jobs:
       - name: Build the engines
         run: |
           cp -r bench/cranelift-returns "$RUNNER_TEMP/bench"
-          git submodule update --init --depth 1
-          for pair in main:$REV_MAIN epi:$REV_EPI epi2:$REV_EPI; do
-            name=${pair%%:*}; rev=${pair#*:}
-            git checkout -q --detach "$rev"
-            if [ "$name" = epi2 ]; then
-              # The review fix, not pushed to the PR yet.
-              git apply "$RUNNER_TEMP/bench/epi2.patch"
+          # REV_MAIN is upstream main, which the fork may not have.
+          git fetch -q https://github.com/bytecodealliance/wasmtime.git "$REV_MAIN"
+          for name in $VARIANTS; do
+            git checkout -q --detach "$REV_MAIN"
+            git submodule update --init --depth 1
+            if [ "$name" != main ]; then
+              # Not pushed anywhere; only the compiler change, no test updates.
+              git apply "$RUNNER_TEMP/bench/$name-on-main.patch"
             fi
+            rev=$REV_MAIN+$name
             echo "::group::build $name ($rev)"
             cargo build --release -p wasmtime-cli -p wasmtime-bench-api
             echo "::endgroup::"
             git checkout -q -- .
+            git clean -fdq cranelift crates
             mkdir -p "$RUNNER_TEMP/engines/$name"
             cp target/release/wasmtime target/release/libwasmtime_bench_api.so "$RUNNER_TEMP/engines/$name/"
           done
